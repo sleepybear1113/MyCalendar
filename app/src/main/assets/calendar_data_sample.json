@@ -1,0 +1,102 @@
+{
+  "version": "1.0.0",
+  "generatedAt": "2026-05-11T00:00:00+08:00",
+  "range": {
+    "startDate": "2026-01-01",
+    "endDate": "2026-12-31"
+  },
+  "days": [
+    {
+      "date": "2026-05-01",
+      "lunar": {
+        "yearLabel": "丙午年",
+        "monthLabel": "三月",
+        "dayLabel": "十五",
+        "displayText": "三月十五"
+      },
+      "solarTerm": null,
+      "festivals": [
+        {
+          "name": "劳动节",
+          "type": "gregorian",
+          "priority": 3
+        }
+      ],
+      "holiday": {
+        "type": "holiday",
+        "label": "休",
+        "name": "法定节假日",
+        "isOffDay": true
+      },
+      "extra": {
+        "workdayOverride": false,
+        "source": "third-party-api"
+      }
+    },
+    {
+      "date": "2026-05-05",
+      "lunar": {
+        "yearLabel": "丙午年",
+        "monthLabel": "三月",
+        "dayLabel": "十九",
+        "displayText": "三月十九"
+      },
+      "solarTerm": {
+        "name": "立夏",
+        "priority": 4
+      },
+      "festivals": [],
+      "holiday": {
+        "type": "none",
+        "label": null,
+        "name": null,
+        "isOffDay": false
+      },
+      "extra": {
+        "workdayOverride": false,
+        "source": "third-party-api"
+      }
+    },
+    {
+      "date": "2026-05-10",
+      "lunar": {
+        "yearLabel": "丙午年",
+        "monthLabel": "三月",
+        "dayLabel": "廿四",
+        "displayText": "三月廿四"
+      },
+      "solarTerm": null,
+      "festivals": [
+        {
+          "name": "母亲节",
+          "type": "gregorian",
+          "priority": 3
+        }
+      ],
+      "holiday": {
+        "type": "none",
+        "label": null,
+        "name": null,
+        "isOffDay": false
+      },
+      "extra": {
+        "workdayOverride": false,
+        "source": "third-party-api"
+      }
+    }
+  ],
+  "displayPriority": [
+    "holiday",
+    "traditionalFestival",
+    "gregorianFestival",
+    "solarTerm",
+    "lunar"
+  ],
+  "notes": [
+    "Android 侧应按 date 建索引并缓存到本地数据库。",
+    "displayText 建议直接用于月视图/周视图第二行展示。",
+    "holiday.type 允许值：holiday / workday / none。",
+    "festivals[].priority 越小越优先，仅用于同类内部排序。"
+  ]
+}
+

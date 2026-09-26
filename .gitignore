@@ -1,0 +1,37 @@
+*.iml
+.gradle
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# --- Added Android / Gradle / IDE generated files ---
+/.idea/
+/.kotlin/
+/.gradletasknamecache
+gradle/gradle-daemon-jvm.properties
+
+# Module / nested build outputs
+**/build/
+
+# Native build intermediates
+**/.cxx/
+**/.externalNativeBuild/
+
+# Packaged artifacts
+*.apk
+*.ap_
+*.aab
+
+# Local signing files
+*.jks
+*.keystore

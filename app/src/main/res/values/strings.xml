@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">MyCalendar</string>
+    <string name="widget_prev_month">◀</string>
+    <string name="widget_today">今天</string>
+    <string name="widget_next_month">▶</string>
+    <string name="widget_settings">⚙</string>
+    <string name="widget_month_bitmap_desc">Widget月历预览</string>
+</resources>
