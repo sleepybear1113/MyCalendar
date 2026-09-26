@@ -52,6 +52,7 @@ import cn.sleepystar.mycalendar.data.model.CalendarEventInstance
 import cn.sleepystar.mycalendar.data.model.HolidayInfo
 import cn.sleepystar.mycalendar.data.model.HolidayType
 import cn.sleepystar.mycalendar.data.model.WeekStartDay
+import cn.sleepystar.mycalendar.data.provider.LunarTextProvider
 import cn.sleepystar.mycalendar.util.WeekBandLayout
 import cn.sleepystar.mycalendar.util.TimelinePlacement
 import cn.sleepystar.mycalendar.util.buildWeekBandLayout
@@ -173,7 +174,7 @@ private fun RowScope.MonthDateCell(
                     color = if (isCurrentMonth) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
                 )
                 Text(
-                    text = daySummary(info = info, showLunar = showLunar, showHoliday = showHoliday),
+                    text = daySummary(date = date, info = info, showLunar = showLunar, showHoliday = showHoliday),
                     style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.weight(1f).padding(start = 2.dp),
                     maxLines = 1,
@@ -255,7 +256,7 @@ fun WeekStrip(
                             style = MaterialTheme.typography.titleSmall.copy(fontSize = (14f * dateFontScale).sp),
                         )
                         Text(
-                            text = daySummary(info = info, showLunar = showLunar, showHoliday = showHoliday),
+                            text = daySummary(date = date, info = info, showLunar = showLunar, showHoliday = showHoliday),
                             style = MaterialTheme.typography.labelSmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -369,7 +370,7 @@ fun DayTimeline(
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            text = daySummary(holidayMap[selectedDate], showLunar = showLunar, showHoliday = showHoliday).ifBlank { formatDateForUi(selectedDate) },
+            text = daySummary(date = selectedDate, info = holidayMap[selectedDate], showLunar = showLunar, showHoliday = showHoliday).ifBlank { formatDateForUi(selectedDate) },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -420,9 +421,8 @@ private fun weekdayLabels(weekStartDay: WeekStartDay): List<String> = when (week
     WeekStartDay.SUNDAY -> listOf("日", "一", "二", "三", "四", "五", "六")
 }
 
-private fun daySummary(info: HolidayInfo?, showLunar: Boolean, showHoliday: Boolean): String {
-    if (info == null) return ""
-    if (showHoliday) {
+private fun daySummary(date: LocalDate, info: HolidayInfo?, showLunar: Boolean, showHoliday: Boolean): String {
+    if (showHoliday && info != null) {
         // 优先级：放假/调休 > 传统节日 > 公历节日 > 节气（休/班徽标已在右上角，这里优先展示假期名称）
         if (info.holidayType != HolidayType.NONE) {
             info.holidayName?.takeIf { it.isNotBlank() }?.let { return it }
@@ -432,7 +432,9 @@ private fun daySummary(info: HolidayInfo?, showLunar: Boolean, showHoliday: Bool
         info.solarTermText?.takeIf { it.isNotBlank() }?.let { return it }
     }
     if (showLunar) {
-        info.lunarText.takeIf { it.isNotBlank() }?.let { return it }
+        info?.lunarText?.takeIf { it.isNotBlank() }?.let { return it }
+        // 资产数据未覆盖的日期，用本地农历算法兜底
+        return LunarTextProvider.lunarText(date)
     }
     return ""
 }

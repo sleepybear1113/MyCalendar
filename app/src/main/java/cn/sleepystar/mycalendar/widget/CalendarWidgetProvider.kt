@@ -21,6 +21,7 @@ import cn.sleepystar.mycalendar.data.model.WidgetClickBehavior
 import cn.sleepystar.mycalendar.data.model.WidgetInstanceConfig
 import cn.sleepystar.mycalendar.data.model.WidgetViewMode
 import cn.sleepystar.mycalendar.data.model.WeekStartDay
+import cn.sleepystar.mycalendar.data.provider.LunarTextProvider
 import cn.sleepystar.mycalendar.reminder.pendingIntentImmutableFlag
 import cn.sleepystar.mycalendar.ui.screens.WidgetConfigScreen
 import cn.sleepystar.mycalendar.util.WeekBandSegment
@@ -338,7 +339,7 @@ private fun renderMonthBitmap(
             canvas.drawText(dateText, dateX, dateBaseline, paint)
             val summary = when {
                 config.showHoliday && !holidayMap[date]?.festivalText.isNullOrBlank() -> holidayMap[date]?.festivalText?.take(3).orEmpty()
-                config.showLunar && !holidayMap[date]?.lunarText.isNullOrBlank() -> holidayMap[date]?.lunarText?.take(3).orEmpty()
+                config.showLunar -> (holidayMap[date]?.lunarText?.takeIf { it.isNotBlank() } ?: LunarTextProvider.lunarText(date)).take(3)
                 else -> ""
             }
             if (summary.isNotBlank()) {

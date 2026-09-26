@@ -61,6 +61,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.lunar)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     kapt(libs.androidx.room.compiler)
     testImplementation(libs.junit)
