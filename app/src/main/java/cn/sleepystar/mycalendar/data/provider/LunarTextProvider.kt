@@ -5,16 +5,22 @@ import java.time.LocalDate
 
 /**
  * 本地农历换算（离线查表 + 算法，依赖 cn.6tail:lunar），
- * 用于资产数据未覆盖日期时的农历兜底展示。
+ * 统一生成全日期范围的农历显示文本。
  *
- * 输出格式与 calendar_data_sample.json 的 lunar.displayText 保持一致，
- * 例如"三月十五"、"正月初一"、"闰二月初一"。
+ * 显示规则：非月初仅显示日期（如"十五"），
+ * 农历月初一显示月份（如"三月"、"闰二月"）并加方框标记。
  */
 object LunarTextProvider {
-    fun lunarText(date: LocalDate): String {
+
+    /** 农历显示结果：text 为显示文本，isMonthStart 为是否农历月初一（需方框标记）。 */
+    data class LunarDisplay(val text: String, val isMonthStart: Boolean)
+
+    fun lunarDisplay(date: LocalDate): LunarDisplay {
         // fromYmdHms 按公历构造 Solar，再取 getLunar() 得到农历对象
         val lunar = Solar.fromYmdHms(date.year, date.monthValue, date.dayOfMonth, 0, 0, 0).getLunar()
-        // getMonthInChinese() 对闰月已自带"闰"前缀（如"闰二"），无需再拼
-        return lunar.getMonthInChinese() + "月" + lunar.getDayInChinese()
+        val isMonthStart = lunar.getDay() == 1
+        // 月初一显示月份（getMonthInChinese() 对闰月已自带"闰"前缀，如"闰二"），其余只显示日期
+        val text = if (isMonthStart) lunar.getMonthInChinese() + "月" else lunar.getDayInChinese()
+        return LunarDisplay(text, isMonthStart)
     }
 }

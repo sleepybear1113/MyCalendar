@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -173,14 +174,20 @@ private fun RowScope.MonthDateCell(
                     ),
                     color = if (isCurrentMonth) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
                 )
-                Text(
-                    text = daySummary(date = date, info = info, showLunar = showLunar, showHoliday = showHoliday),
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.weight(1f).padding(start = 2.dp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Clip,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                val summary = daySummary(date = date, info = info, showLunar = showLunar, showHoliday = showHoliday)
+                Box(
+                    modifier = Modifier.weight(1f).padding(start = 2.dp).clipToBounds(),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        text = summary.text,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = if (summary.boxed) Modifier.border(0.5.dp, MaterialTheme.colorScheme.onSurfaceVariant, RoundedCornerShape(2.dp)).padding(horizontal = 2.dp) else Modifier,
+                        maxLines = 1,
+                        softWrap = false,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 dayBadge(info = info, showHoliday = showHoliday, showWorkday = showWorkday)?.let {
                     Text(
                         text = it,
@@ -255,9 +262,11 @@ fun WeekStrip(
                             text = date.dayOfMonth.toString(),
                             style = MaterialTheme.typography.titleSmall.copy(fontSize = (14f * dateFontScale).sp),
                         )
+                        val summary = daySummary(date = date, info = info, showLunar = showLunar, showHoliday = showHoliday)
                         Text(
-                            text = daySummary(date = date, info = info, showLunar = showLunar, showHoliday = showHoliday),
+                            text = summary.text,
                             style = MaterialTheme.typography.labelSmall,
+                            modifier = if (summary.boxed) Modifier.border(0.5.dp, MaterialTheme.colorScheme.onSurfaceVariant, RoundedCornerShape(2.dp)).padding(horizontal = 2.dp) else Modifier,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -369,9 +378,11 @@ fun DayTimeline(
     } else null
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val summary = daySummary(date = selectedDate, info = holidayMap[selectedDate], showLunar = showLunar, showHoliday = showHoliday)
         Text(
-            text = daySummary(date = selectedDate, info = holidayMap[selectedDate], showLunar = showLunar, showHoliday = showHoliday).ifBlank { formatDateForUi(selectedDate) },
+            text = summary.text.ifBlank { formatDateForUi(selectedDate) },
             style = MaterialTheme.typography.bodyMedium,
+            modifier = if (summary.boxed) Modifier.border(0.5.dp, MaterialTheme.colorScheme.onSurfaceVariant, RoundedCornerShape(2.dp)).padding(horizontal = 3.dp) else Modifier,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (allDayEvents.isNotEmpty()) {
@@ -421,22 +432,24 @@ private fun weekdayLabels(weekStartDay: WeekStartDay): List<String> = when (week
     WeekStartDay.SUNDAY -> listOf("日", "一", "二", "三", "四", "五", "六")
 }
 
-private fun daySummary(date: LocalDate, info: HolidayInfo?, showLunar: Boolean, showHoliday: Boolean): String {
+private data class SummaryText(val text: String, val boxed: Boolean = false)
+
+private fun daySummary(date: LocalDate, info: HolidayInfo?, showLunar: Boolean, showHoliday: Boolean): SummaryText {
     if (showHoliday && info != null) {
         // 优先级：放假/调休 > 传统节日 > 公历节日 > 节气（休/班徽标已在右上角，这里优先展示假期名称）
         if (info.holidayType != HolidayType.NONE) {
-            info.holidayName?.takeIf { it.isNotBlank() }?.let { return it }
+            info.holidayName?.takeIf { it.isNotBlank() }?.let { return SummaryText(it) }
         }
-        info.traditionalFestivalText?.takeIf { it.isNotBlank() }?.let { return it }
-        info.gregorianFestivalText?.takeIf { it.isNotBlank() }?.let { return it }
-        info.solarTermText?.takeIf { it.isNotBlank() }?.let { return it }
+        info.traditionalFestivalText?.takeIf { it.isNotBlank() }?.let { return SummaryText(it) }
+        info.gregorianFestivalText?.takeIf { it.isNotBlank() }?.let { return SummaryText(it) }
+        info.solarTermText?.takeIf { it.isNotBlank() }?.let { return SummaryText(it) }
     }
     if (showLunar) {
-        info?.lunarText?.takeIf { it.isNotBlank() }?.let { return it }
-        // 资产数据未覆盖的日期，用本地农历算法兜底
-        return LunarTextProvider.lunarText(date)
+        // 农历统一由本地算法生成：非月初仅日期，月初一显示月份并加方框
+        val lunar = LunarTextProvider.lunarDisplay(date)
+        return SummaryText(lunar.text, lunar.isMonthStart)
     }
-    return ""
+    return SummaryText("")
 }
 
 private fun dayBadge(info: HolidayInfo?, showHoliday: Boolean, showWorkday: Boolean): String? {

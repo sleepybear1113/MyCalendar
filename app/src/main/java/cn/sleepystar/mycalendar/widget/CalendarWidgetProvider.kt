@@ -285,6 +285,18 @@ private fun renderMonthBitmap(
         textSize = subTextSize
         typeface = Typeface.create("sans-serif", Typeface.NORMAL)
     }
+    // 农历摘要比普通摘要（节日/星期等）小一号，月历格子空间有限
+    val lunarSubTextSize = max(7f, mainTextSize * 0.55f) * config.fontScale
+    val lunarSubTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = config.accentColorArgb
+        textSize = lunarSubTextSize
+        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+    }
+    val summaryBoxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = config.accentColorArgb
+        strokeWidth = max(1f, lunarSubTextSize * 0.1f)
+        style = Paint.Style.STROKE
+    }
     val fadedTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.argb(110, 80, 80, 80)
         textSize = mainTextSize
@@ -337,15 +349,36 @@ private fun renderMonthBitmap(
             val dateX = left + cellWidth * 0.1f
             val dateBaseline = top + mainTextSize
             canvas.drawText(dateText, dateX, dateBaseline, paint)
-            val summary = when {
-                config.showHoliday && !holidayMap[date]?.festivalText.isNullOrBlank() -> holidayMap[date]?.festivalText?.take(3).orEmpty()
-                config.showLunar -> (holidayMap[date]?.lunarText?.takeIf { it.isNotBlank() } ?: LunarTextProvider.lunarText(date)).take(3)
-                else -> ""
+            var summary = ""
+            var summaryBoxed = false
+            var summaryIsLunar = false
+            when {
+                config.showHoliday && !holidayMap[date]?.festivalText.isNullOrBlank() -> summary = holidayMap[date]?.festivalText?.take(3).orEmpty()
+                config.showLunar -> {
+                    val lunar = LunarTextProvider.lunarDisplay(date)
+                    summary = lunar.text
+                    summaryBoxed = lunar.isMonthStart
+                    summaryIsLunar = true
+                }
             }
             if (summary.isNotBlank()) {
                 canvas.save()
                 canvas.clipRect(left, top, left + cellWidth, top + dateRowBottom)
-                canvas.drawText(summary, dateX + paint.measureText(dateText) + 3f, dateBaseline, subTextPaint)
+                val summaryPaint = if (summaryIsLunar) lunarSubTextPaint else subTextPaint
+                val summaryTextSize = if (summaryIsLunar) lunarSubTextSize else subTextSize
+                val summaryX = dateX + paint.measureText(dateText) + 3f
+                canvas.drawText(summary, summaryX, dateBaseline, summaryPaint)
+                if (summaryBoxed) {
+                    // 方框与文字的间隙，缩小使方框更紧贴文字
+                    val boxPad = max(0.5f, summaryTextSize * 0.08f)
+                    val boxRect = RectF(
+                        summaryX - boxPad,
+                        dateBaseline - summaryTextSize - boxPad,
+                        summaryX + summaryPaint.measureText(summary) + boxPad,
+                        dateBaseline + summaryPaint.descent() + boxPad,
+                    )
+                    canvas.drawRect(boxRect, summaryBoxPaint)
+                }
                 canvas.restore()
             }
             val overflow = layout.overflowCountByDate[date] ?: 0
