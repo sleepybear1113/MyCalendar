@@ -10,7 +10,7 @@
 > - 数据如何读写
 > - 最终界面与交互效果如何形成
 >
-> 功能边界请配合 `PROJECT_SPEC.md` 阅读；本文件重点解决“怎么按现在的项目做出来”。
+> 功能边界与产品规则请配合 `README.md` 阅读；本文件重点解决“怎么按现在的项目做出来”。
 
 ---
 
@@ -2153,8 +2153,7 @@ Set-Location 'D:\Code\Android\MyCalendar'
 请严格按照当前仓库的真实实现复刻 Android 项目 MyCalendar。
 唯一需求来源为：
 1. README.md
-2. PROJECT_SPEC.md
-3. PROJECT_REBUILD_GUIDE.md
+2. PROJECT_REBUILD_GUIDE.md
 
 目标不是实现一个“类似日历 app”，而是复刻当前仓库已有行为，包括页面结构、交互、状态流、数据处理、算法和 Widget 行为。
 
@@ -2188,15 +2187,12 @@ Set-Location 'D:\Code\Android\MyCalendar'
 
 ## 25. 删除 `sample` 后的最终文档入口
 
-如果未来删除 `app/sample`，根目录保留以下 3 份即可：
+如果未来删除 `app/sample`，根目录保留以下 2 份即可：
 
 - `README.md`
-  - 项目概览
-  - 当前完成项
-  - 使用说明
-- `PROJECT_SPEC.md`
-  - 产品规则、页面边界、业务策略
+  - 项目概览、功能特性与快速开始
+  - 使用说明、产品规则、页面边界与业务策略
 - `PROJECT_REBUILD_GUIDE.md`
   - 逐步复刻指南、真实逻辑、数据流和交互细节
 
-这三份文档组合起来，已经足以替代原 `sample` 在“理解项目”和“完整复刻项目”上的作用。
+这两份文档组合起来，已经足以替代原 `sample` 在“理解项目”和“完整复刻项目”上的作用。

@@ -30,7 +30,6 @@ object NotificationHelper {
     private const val CHANNEL_DESC = "用于显示日历事件提醒通知"
 
     fun ensureChannel(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH).apply {
             description = CHANNEL_DESC
@@ -144,7 +143,7 @@ internal fun hasNotificationPermission(context: Context): Boolean = Build.VERSIO
 
 internal fun defaultReminderSlots(): List<Int> = listOf(0, 5, 15, 30, 60)
 internal fun NotificationHelper.hashCodeFor(eventId: Long, minutesBefore: Int): Int = (eventId * 1000L + minutesBefore.toLong()).toInt()
-internal fun pendingIntentImmutableFlag(): Int = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
+internal fun pendingIntentImmutableFlag(): Int = PendingIntent.FLAG_IMMUTABLE
 
 const val ACTION_REMIND = "cn.sleepystar.mycalendar.action.REMIND"
 const val EXTRA_EVENT_ID = "extra_event_id"
