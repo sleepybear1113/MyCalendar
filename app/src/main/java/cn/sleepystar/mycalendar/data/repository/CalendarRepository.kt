@@ -4,7 +4,6 @@ import android.content.Context
 import cn.sleepystar.mycalendar.data.local.AppDatabase
 import cn.sleepystar.mycalendar.data.local.EventEntity
 import cn.sleepystar.mycalendar.data.local.EventExcludedDateEntity
-import cn.sleepystar.mycalendar.data.local.EventReminderEntity
 import cn.sleepystar.mycalendar.data.local.EventWithRelations
 import cn.sleepystar.mycalendar.data.local.HolidayInfoEntity
 import cn.sleepystar.mycalendar.data.provider.CalendarDataAssetProvider
@@ -19,7 +18,6 @@ import cn.sleepystar.mycalendar.data.model.WidgetInstanceConfig
 import cn.sleepystar.mycalendar.data.model.WidgetViewMode
 import cn.sleepystar.mycalendar.reminder.ReminderScheduler
 import cn.sleepystar.mycalendar.system.SystemCalendarDataSource
-import cn.sleepystar.mycalendar.util.defaultReminderMinutes
 import cn.sleepystar.mycalendar.widget.CalendarWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -66,17 +64,15 @@ class DefaultCalendarRepository(
 
     override suspend fun getEvent(eventId: Long): CalendarEvent? = withContext(Dispatchers.IO) {
         eventDao.getByIdOnce(eventId)?.let { entity ->
-            val reminders = eventDao.getRemindersOnce(entity.id).map { it.minutesBefore }
             val exclusions = eventDao.getExcludedDatesOnce(entity.id).map { LocalDate.parse(it.dateIso) }.toSet()
-            entity.toDomain(reminders, exclusions)
+            entity.toDomain(exclusions)
         }
     }
 
     override suspend fun getAllEvents(): List<CalendarEvent> = withContext(Dispatchers.IO) {
         eventDao.getAllOnce().map { entity ->
-            val reminders = eventDao.getRemindersOnce(entity.id).map { it.minutesBefore }
             val exclusions = eventDao.getExcludedDatesOnce(entity.id).map { LocalDate.parse(it.dateIso) }.toSet()
-            entity.toDomain(reminders, exclusions)
+            entity.toDomain(exclusions)
         }
     }
 
@@ -100,21 +96,25 @@ class DefaultCalendarRepository(
             }
             else -> event
         }
-        val previousReminderMinutes = if (synchronizedEvent.id != 0L) {
-            eventDao.getRemindersOnce(synchronizedEvent.id).map { reminder -> reminder.minutesBefore }
+        val previousReminderMinute = if (synchronizedEvent.id != 0L) {
+            eventDao.getByIdOnce(synchronizedEvent.id)?.reminderMinute
         } else {
-            emptyList()
+            null
         }
         val entity = synchronizedEvent.toEntity()
         val eventId = eventDao.upsertFull(
             entity,
-            reminders = synchronizedEvent.reminderMinutesBefore.map { minutes -> EventReminderEntity(eventId = entity.id, minutesBefore = minutes) },
             excludedDates = synchronizedEvent.excludedDates.map { date -> EventExcludedDateEntity(eventId = entity.id, dateIso = date.toString()) },
         )
         // First cancel removed/changed slots. System-imported events are read-only and never own alarms.
-        reminderScheduler.cancelForEvent(eventId, (previousReminderMinutes + synchronizedEvent.reminderMinutesBefore).distinct())
+        reminderScheduler.cancelForEvent(eventId, listOfNotNull(previousReminderMinute, synchronizedEvent.reminderMinute))
         if (synchronizedEvent.sourceType == EventSourceType.LOCAL && !synchronizedEvent.readOnly && settings.notificationsEnabled) {
             reminderScheduler.scheduleEvent(synchronizedEvent.copy(id = eventId))
+        }
+        if (synchronizedEvent.sourceType == EventSourceType.LOCAL && !synchronizedEvent.readOnly) {
+            // The system Clock alarm is independent of the in-app notification switch; it is only
+            // reliable within the next 24h, which scheduleSystemClockAlarm enforces internally.
+            reminderScheduler.scheduleSystemClockAlarm(synchronizedEvent.copy(id = eventId))
         }
         CalendarWidgetProvider.requestUpdate(context)
         eventId
@@ -122,9 +122,8 @@ class DefaultCalendarRepository(
 
     override suspend fun deleteEvent(eventId: Long): CalendarEvent? = withContext(Dispatchers.IO) {
         val snapshot = eventDao.getByIdOnce(eventId)?.let { entity ->
-            val reminders = eventDao.getRemindersOnce(entity.id).map { it.minutesBefore }
             val exclusions = eventDao.getExcludedDatesOnce(entity.id).map { LocalDate.parse(it.dateIso) }.toSet()
-            entity.toDomain(reminders, exclusions)
+            entity.toDomain(exclusions)
         } ?: return@withContext null
         if (snapshot.sourceType.isCalendarImport()) {
             val canWriteSystemCalendar = settingsRepository.getCurrent().writeSystemCalendarEnabled && systemCalendarDataSource.hasWritePermission()
@@ -135,26 +134,23 @@ class DefaultCalendarRepository(
             // Local-only deletion remains available even when the linked provider event was already removed externally.
             systemCalendarDataSource.deleteEvent(snapshot.systemEventId)
         }
-        eventDao.deleteRemindersForEvent(eventId)
         eventDao.deleteExcludedDatesForEvent(eventId)
         eventDao.deleteEventById(eventId)
-        reminderScheduler.cancelForEvent(eventId, snapshot.reminderMinutesBefore)
+        reminderScheduler.cancelForEvent(eventId, listOfNotNull(snapshot.reminderMinute))
         CalendarWidgetProvider.requestUpdate(context)
         snapshot
     }
 
     override suspend fun deleteOccurrence(eventId: Long, occurrenceDate: LocalDate): CalendarEvent? = withContext(Dispatchers.IO) {
         val current = eventDao.getByIdOnce(eventId) ?: return@withContext null
-        val reminders = eventDao.getRemindersOnce(eventId).map { it.minutesBefore }
         val exclusions = eventDao.getExcludedDatesOnce(eventId).map { LocalDate.parse(it.dateIso) }.toMutableSet()
-        val domain = current.toDomain(reminders, exclusions)
+        val domain = current.toDomain(exclusions)
         if (domain.repeatRule == EventRepeatRule.NONE || domain.readOnly) {
             return@withContext deleteEvent(eventId)
         }
         if (!exclusions.add(occurrenceDate)) return@withContext domain
         eventDao.upsertFull(
             current,
-            reminders = eventDao.getRemindersOnce(eventId),
             excludedDates = exclusions.map { EventExcludedDateEntity(eventId = eventId, dateIso = it.toString()) },
         )
         CalendarWidgetProvider.requestUpdate(context)
@@ -207,6 +203,7 @@ class DefaultCalendarRepository(
         eventDao.getAllOnce()
             .filter { it.sourceType == EventSourceType.LOCAL.name && !it.readOnly }
             .forEach { entity ->
+                // reminderMinute 现为 events 列，无参 toDomain() 已直接携带（null = 不写任何 alert）。
                 systemCalendarDataSource.saveEvent(entity.toDomain())?.let { systemEventId ->
                     eventDao.updateEvent(entity.copy(systemEventId = systemEventId, updatedAtEpochMillis = System.currentTimeMillis()))
                 }
@@ -244,9 +241,9 @@ class DefaultCalendarRepository(
         }
     }
 
-    private fun EventWithRelations.toDomain(): CalendarEvent = event.toDomain(reminders.map { it.minutesBefore }, excludedDates.map { LocalDate.parse(it.dateIso) }.toSet())
+    private fun EventWithRelations.toDomain(): CalendarEvent = event.toDomain(excludedDates.map { LocalDate.parse(it.dateIso) }.toSet())
 
-    private fun EventEntity.toDomain(reminders: List<Int> = emptyList(), exclusions: Set<LocalDate> = emptySet()): CalendarEvent {
+    private fun EventEntity.toDomain(exclusions: Set<LocalDate> = emptySet()): CalendarEvent {
         val converter = DateTimeFormatter.ISO_LOCAL_DATE_TIME
         return CalendarEvent(
             id = id,
@@ -262,7 +259,11 @@ class DefaultCalendarRepository(
             sourceType = runCatching { EventSourceType.valueOf(sourceType) }.getOrDefault(EventSourceType.LOCAL),
             readOnly = readOnly,
             systemEventId = systemEventId,
-            reminderMinutesBefore = reminders.ifEmpty { defaultReminderMinutes(runCatching { EventKind.valueOf(kind) }.getOrDefault(EventKind.NORMAL)) },
+            // 单个提醒：null = 不提醒，0 = 到点触发。不再回退成默认提醒；新建事件的默认值由 UI draft 负责。
+            reminderMinute = reminderMinute,
+            remindSystemCalendar = remindSystemCalendar,
+            remindInApp = remindInApp,
+            remindSystemClock = remindSystemClock,
             excludedDates = exclusions,
             createdAtEpochMillis = createdAtEpochMillis,
             updatedAtEpochMillis = updatedAtEpochMillis,
@@ -297,6 +298,10 @@ class DefaultCalendarRepository(
         sourceType = sourceType.name,
         readOnly = readOnly,
         systemEventId = systemEventId,
+        reminderMinute = reminderMinute,
+        remindSystemCalendar = remindSystemCalendar,
+        remindInApp = remindInApp,
+        remindSystemClock = remindSystemClock,
         createdAtEpochMillis = createdAtEpochMillis,
         updatedAtEpochMillis = updatedAtEpochMillis,
     )

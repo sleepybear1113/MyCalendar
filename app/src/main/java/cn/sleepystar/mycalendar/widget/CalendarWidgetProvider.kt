@@ -159,6 +159,7 @@ fun buildRemoteViews(context: Context, app: cn.sleepystar.mycalendar.CalendarApp
             config = config,
             focusDate = date,
             allEvents = allEvents,
+            weekStartDay = settings?.weekStartDay ?: WeekStartDay.MONDAY,
         )
     }
 }
@@ -169,11 +170,20 @@ private fun buildListRemoteViews(
     config: WidgetInstanceConfig,
     focusDate: LocalDate,
     allEvents: List<cn.sleepystar.mycalendar.data.model.CalendarEvent>,
+    weekStartDay: WeekStartDay,
 ): RemoteViews {
     val events = expandEventsForRange(allEvents, focusDate, focusDate).take(3)
     val views = RemoteViews(context.packageName, R.layout.widget_calendar)
     views.setTextViewText(R.id.widget_title, when (config.viewMode) {
-        WidgetViewMode.WEEK -> "${focusDate.monthValue}月 第${focusDate.dayOfMonth}日周视图"
+        WidgetViewMode.WEEK -> weekDays(focusDate, weekStartDay).let { week ->
+            val first = week.first()
+            val last = week.last()
+            if (first.monthValue == last.monthValue) {
+                "${first.monthValue}月${first.dayOfMonth}日–${last.dayOfMonth}日"
+            } else {
+                "${first.monthValue}月${first.dayOfMonth}日–${last.monthValue}月${last.dayOfMonth}日"
+            }
+        }
         else -> "${focusDate.monthValue}月${focusDate.dayOfMonth}日"
     })
     views.setTextViewText(R.id.widget_subtitle, when (config.clickBehavior) {

@@ -23,6 +23,8 @@ class AppSettingsRepository(private val context: Context) {
     private val dataStore = context.appSettingsDataStore
 
     val settingsFlow: Flow<AppSettings> = dataStore.data.map { preferences ->
+        // 单一默认实例，避免每个颜色/字号字段都重新构造一次 AppSettings。
+        val defaults = AppSettings()
         AppSettings(
             themeMode = parseThemeMode(preferences[Keys.THEME_MODE]),
             defaultHomeViewMode = parseHomeViewMode(preferences[Keys.DEFAULT_HOME_VIEW_MODE]),
@@ -32,14 +34,14 @@ class AppSettingsRepository(private val context: Context) {
             showLunar = preferences[Keys.SHOW_LUNAR] ?: true,
             showHoliday = preferences[Keys.SHOW_HOLIDAY] ?: true,
             showWorkday = preferences[Keys.SHOW_WORKDAY] ?: true,
-            themePrimaryArgb = preferences[Keys.THEME_PRIMARY] ?: AppSettings().themePrimaryArgb,
-            surfaceContainerArgb = preferences[Keys.SURFACE_CONTAINER] ?: AppSettings().surfaceContainerArgb,
-            selectedCellArgb = preferences[Keys.SELECTED_CELL] ?: AppSettings().selectedCellArgb,
-            accentArgb = preferences[Keys.ACCENT] ?: AppSettings().accentArgb,
-            systemCalendarColorArgb = preferences[Keys.SYSTEM_CALENDAR_COLOR] ?: AppSettings().systemCalendarColorArgb,
-            thirdPartyCalendarColorArgb = preferences[Keys.THIRD_PARTY_CALENDAR_COLOR] ?: AppSettings().thirdPartyCalendarColorArgb,
-            fontScale = preferences[Keys.FONT_SCALE] ?: AppSettings().fontScale,
-            dateFontScale = preferences[Keys.DATE_FONT_SCALE] ?: AppSettings().dateFontScale,
+            themePrimaryArgb = preferences[Keys.THEME_PRIMARY] ?: defaults.themePrimaryArgb,
+            surfaceContainerArgb = preferences[Keys.SURFACE_CONTAINER] ?: defaults.surfaceContainerArgb,
+            selectedCellArgb = preferences[Keys.SELECTED_CELL] ?: defaults.selectedCellArgb,
+            accentArgb = preferences[Keys.ACCENT] ?: defaults.accentArgb,
+            systemCalendarColorArgb = preferences[Keys.SYSTEM_CALENDAR_COLOR] ?: defaults.systemCalendarColorArgb,
+            thirdPartyCalendarColorArgb = preferences[Keys.THIRD_PARTY_CALENDAR_COLOR] ?: defaults.thirdPartyCalendarColorArgb,
+            fontScale = preferences[Keys.FONT_SCALE] ?: defaults.fontScale,
+            dateFontScale = preferences[Keys.DATE_FONT_SCALE] ?: defaults.dateFontScale,
             fontStyle = parseFontStyle(preferences[Keys.FONT_STYLE]),
             readSystemCalendarEnabled = preferences[Keys.READ_SYSTEM_CALENDAR_ENABLED] ?: false,
             notificationsEnabled = preferences[Keys.NOTIFICATIONS_ENABLED] ?: false,

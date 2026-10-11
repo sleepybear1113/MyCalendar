@@ -230,7 +230,7 @@ class AgendaViewModel(private val app: CalendarAppContainer) : ViewModel() {
             AgendaGroupUi(
                 date = date,
                 title = date.format(java.time.format.DateTimeFormatter.ofPattern("yyyy年M月d日")),
-                    weekLabel = date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.CHINA),
+                weekLabel = date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.CHINA),
                 items = items,
             )
         }
@@ -275,7 +275,7 @@ class SettingsViewModel(private val app: CalendarAppContainer) : ViewModel() {
         if (!value) {
             app.calendarRepository.getAllEvents()
                 .filter { it.canEdit }
-                .forEach { app.reminderScheduler.cancelForEvent(it.id, it.reminderMinutesBefore) }
+                .forEach { app.reminderScheduler.cancelForEvent(it.id, listOfNotNull(it.reminderMinute)) }
         }
     }
     fun setWriteSystemCalendarEnabled(value: Boolean) = viewModelScope.launch {

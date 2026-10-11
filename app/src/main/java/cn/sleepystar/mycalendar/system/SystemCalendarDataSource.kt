@@ -24,7 +24,7 @@ class SystemCalendarDataSource(private val context: Context) {
         return runCatching {
             val values = event.toSystemCalendarValues()
             val existingId = event.systemEventId
-            if (existingId == null) {
+            val savedEventId = if (existingId == null) {
                 val calendarId = defaultWritableCalendarId() ?: return null
                 values.put(CalendarContract.Events.CALENDAR_ID, calendarId)
                 context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values)?.lastPathSegment?.toLongOrNull()
@@ -32,7 +32,31 @@ class SystemCalendarDataSource(private val context: Context) {
                 val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, existingId)
                 if (context.contentResolver.update(uri, values, null, null) > 0) existingId else null
             }
+            // Mirror the in-app reminder into the system calendar only when the event asks for the
+            // system-calendar channel; otherwise (null) clear any previously written alert.
+            savedEventId?.also {
+                syncSystemReminder(it, if (event.remindSystemCalendar) event.reminderMinute else null)
+            }
         }.getOrNull()
+    }
+
+    private fun syncSystemReminder(eventId: Long, reminderMinute: Int?) {
+        runCatching {
+            // Replace the reminder each time so edits never leave a stale alert behind.
+            context.contentResolver.delete(
+                CalendarContract.Reminders.CONTENT_URI,
+                "${CalendarContract.Reminders.EVENT_ID} = ?",
+                arrayOf(eventId.toString()),
+            )
+            if (reminderMinute != null) {
+                val values = ContentValues().apply {
+                    put(CalendarContract.Reminders.EVENT_ID, eventId)
+                    put(CalendarContract.Reminders.MINUTES, reminderMinute)
+                    put(CalendarContract.Reminders.METHOD, CalendarContract.Reminders.METHOD_ALERT)
+                }
+                context.contentResolver.insert(CalendarContract.Reminders.CONTENT_URI, values)
+            }
+        }
     }
 
     fun deleteEvent(systemEventId: Long): Boolean {
@@ -115,7 +139,7 @@ class SystemCalendarDataSource(private val context: Context) {
                     sourceType = sourceType,
                     readOnly = true,
                     systemEventId = systemEventId,
-                    reminderMinutesBefore = emptyList(),
+                    reminderMinute = null,
                     excludedDates = emptySet(),
                     createdAtEpochMillis = begin,
                     updatedAtEpochMillis = endValue,

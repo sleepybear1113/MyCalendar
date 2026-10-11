@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.AlarmClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -31,7 +32,14 @@ object NotificationHelper {
 
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val channel = NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH).apply {
+        // Reminder notifications only need normal priority (shows in the shade with sound,
+        // no heads-up banner). A channel's importance is immutable after creation, so recreate
+        // it when the stored importance differs to make the change take effect on upgrades.
+        val existing = manager.getNotificationChannel(CHANNEL_ID)
+        if (existing != null && existing.importance != NotificationManager.IMPORTANCE_DEFAULT) {
+            manager.deleteNotificationChannel(CHANNEL_ID)
+        }
+        val channel = NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = CHANNEL_DESC
         }
         manager.createNotificationChannel(channel)
@@ -43,7 +51,7 @@ object NotificationHelper {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
         ensureChannel(context)
-        val notificationId = notificationId(event.id, reminderMinutesBefore)
+        val notificationId = hashCodeFor(event.id, reminderMinutesBefore)
         val contentIntent = PendingIntent.getActivity(
             context,
             notificationId,
@@ -55,41 +63,60 @@ object NotificationHelper {
             .setContentTitle(event.title)
             .setContentText(event.location?.takeIf { it.isNotBlank() } ?: formatDateTimeForUi(event.start, event.allDay))
             .setStyle(NotificationCompat.BigTextStyle().bigText("${event.title} · ${event.sourceLabel}"))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .setContentIntent(contentIntent)
 
         NotificationManagerCompat.from(context).notify(notificationId, builder.build())
     }
-
-    private fun notificationId(eventId: Long, minutesBefore: Int): Int = (eventId * 1000L + minutesBefore.toLong()).toInt()
 }
 
 class ReminderScheduler(private val context: Context) {
     private val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
     fun scheduleEvent(event: CalendarEvent) {
-        if (event.reminderMinutesBefore.isEmpty()) return
-        event.reminderMinutesBefore.forEach { minutes ->
-            val trigger = event.start.minusMinutes(minutes.toLong())
-            if (trigger.isBefore(LocalDateTime.now())) return@forEach
-            val intent = Intent(context, AlarmReceiver::class.java).apply {
-                action = ACTION_REMIND
-                putExtra(EXTRA_EVENT_ID, event.id)
-                putExtra(EXTRA_MINUTES_BEFORE, minutes)
-            }
-            val pendingIntent = PendingIntent.getBroadcast(
-                context,
-                NotificationHelper.hashCodeFor(event.id, minutes),
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or pendingIntentImmutableFlag(),
-            )
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                trigger.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
-                pendingIntent,
-            )
+        // Only the in-app channel drives AlarmManager notifications.
+        if (!event.remindInApp) return
+        val minutes = event.reminderMinute ?: return
+        val trigger = event.start.minusMinutes(minutes.toLong())
+        if (trigger.isBefore(LocalDateTime.now())) return
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            action = ACTION_REMIND
+            putExtra(EXTRA_EVENT_ID, event.id)
+            putExtra(EXTRA_MINUTES_BEFORE, minutes)
         }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            NotificationHelper.hashCodeFor(event.id, minutes),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or pendingIntentImmutableFlag(),
+        )
+        alarmManager.setAndAllowWhileIdle(
+            AlarmManager.RTC_WAKEUP,
+            trigger.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
+            pendingIntent,
+        )
+    }
+
+    // Ask the system Clock app to create a one-time alarm. ACTION_SET_ALARM only carries a
+    // time-of-day (no date), so it is only reliable when the trigger falls within the next 24h.
+    // The created alarm lives in the Clock app and cannot be updated or cancelled from here,
+    // so editing/deleting the event will not remove an already-issued Clock alarm.
+    fun scheduleSystemClockAlarm(event: CalendarEvent) {
+        if (!event.remindSystemClock) return
+        val minutes = event.reminderMinute ?: return
+        val trigger = event.start.minusMinutes(minutes.toLong())
+        val now = LocalDateTime.now()
+        if (!trigger.isAfter(now) || trigger.isAfter(now.plusHours(24))) return
+        val intent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
+            putExtra(AlarmClock.EXTRA_HOUR, trigger.hour)
+            putExtra(AlarmClock.EXTRA_MINUTES, trigger.minute)
+            putExtra(AlarmClock.EXTRA_MESSAGE, event.title.ifBlank { "日程提醒" })
+            putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+            putExtra(AlarmClock.EXTRA_VIBRATE, true)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(intent) }
     }
 
     fun cancelForEvent(eventId: Long, reminderMinutes: List<Int>) {
@@ -141,7 +168,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
 internal fun hasNotificationPermission(context: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-internal fun defaultReminderSlots(): List<Int> = listOf(0, 5, 15, 30, 60)
+internal fun defaultReminderSlots(): List<Int> = listOf(0, 5, 10, 15, 30, 60)
 internal fun NotificationHelper.hashCodeFor(eventId: Long, minutesBefore: Int): Int = (eventId * 1000L + minutesBefore.toLong()).toInt()
 internal fun pendingIntentImmutableFlag(): Int = PendingIntent.FLAG_IMMUTABLE
 

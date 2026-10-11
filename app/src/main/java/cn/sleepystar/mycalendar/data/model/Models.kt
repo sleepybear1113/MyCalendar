@@ -11,6 +11,9 @@ enum class WeekStartDay { MONDAY, SUNDAY }
 enum class EventRepeatRule { NONE, DAILY, WEEKLY, MONTHLY, YEARLY }
 enum class EventSourceType { LOCAL, SYSTEM_IMPORTED, THIRD_PARTY_IMPORTED }
 enum class EventKind { NORMAL, BIRTHDAY, ANNIVERSARY, HOLIDAY }
+
+// Per-event reminder channels are three independent switches on CalendarEvent
+// (remindSystemCalendar / remindInApp / remindSystemClock).
 enum class WidgetViewMode { MONTH, WEEK, DAY }
 enum class WidgetClickBehavior { HOME, SPECIFIC_DATE, TODAY }
 enum class PermissionState { UNKNOWN, GRANTED, DENIED }
@@ -29,7 +32,12 @@ data class CalendarEvent(
     val sourceType: EventSourceType,
     val readOnly: Boolean,
     val systemEventId: Long?,
-    val reminderMinutesBefore: List<Int>,
+    // 单个提前提醒分钟数：null = 不提醒，0 = 到点触发，N = 提前 N 分钟。
+    val reminderMinute: Int?,
+    // Three independent reminder channels: 系统级提醒(写系统日历提醒) / APP提醒(应用内通知栏) / 系统闹钟(写系统时钟一次性闹钟)。
+    val remindSystemCalendar: Boolean = true,
+    val remindInApp: Boolean = true,
+    val remindSystemClock: Boolean = false,
     val excludedDates: Set<LocalDate>,
     val createdAtEpochMillis: Long,
     val updatedAtEpochMillis: Long,

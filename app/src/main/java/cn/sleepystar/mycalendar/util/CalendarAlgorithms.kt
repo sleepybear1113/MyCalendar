@@ -10,6 +10,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 data class TimelinePlacement(
     val instance: CalendarEventInstance,
@@ -60,11 +61,11 @@ fun formatDateTimeForUi(value: LocalDateTime, allDay: Boolean): String {
 
 fun formatDateForUi(date: LocalDate): String = date.format(DateTimeFormatter.ofPattern("yyyy年M月d日"))
 
-fun defaultReminderMinutes(kind: EventKind): List<Int> = when (kind) {
-    EventKind.BIRTHDAY -> listOf(0)
-    EventKind.ANNIVERSARY -> listOf(60)
-    EventKind.HOLIDAY -> emptyList()
-    EventKind.NORMAL -> listOf(15)
+fun defaultReminderMinute(kind: EventKind): Int? = when (kind) {
+    EventKind.BIRTHDAY -> 0
+    EventKind.ANNIVERSARY -> 60
+    EventKind.HOLIDAY -> null
+    EventKind.NORMAL -> 15
 }
 
 fun expandEventsForRange(
@@ -84,6 +85,22 @@ fun expandEventsForRange(
             }
             EventRepeatRule.DAILY, EventRepeatRule.WEEKLY, EventRepeatRule.MONTHLY, EventRepeatRule.YEARLY -> {
                 var cursor = event.start.toLocalDate()
+                // 按天步进的规则（每天/每周）直接算术快进到范围内首个发生日，避免为多年前
+                // 创建的事件逐天空转。回退 spanDays 以保留可能跨入范围的长事件发生。
+                // 每月/每年仍逐步迭代：plusMonths/plusYears 会对月末夹取，算术跳转会改变结果。
+                val stepDays = when (event.repeatRule) {
+                    EventRepeatRule.DAILY -> 1L
+                    EventRepeatRule.WEEKLY -> 7L
+                    else -> 0L
+                }
+                if (stepDays > 0L) {
+                    val spanDays = ChronoUnit.DAYS.between(event.start.toLocalDate(), displayEndDate(event.start, event.end, event.allDay)).coerceAtLeast(0L)
+                    val scanFrom = start.minusDays(spanDays)
+                    if (cursor.isBefore(scanFrom)) {
+                        val steps = (ChronoUnit.DAYS.between(cursor, scanFrom) + stepDays - 1) / stepDays
+                        cursor = cursor.plusDays(steps * stepDays)
+                    }
+                }
                 val rangeLimit = end.plusDays(1)
                 while (cursor <= rangeLimit) {
                     val occurrenceStart = occurrenceStart(event, cursor)
@@ -95,7 +112,6 @@ fun expandEventsForRange(
                         }
                     }
                     cursor = nextOccurrenceDate(cursor, event.repeatRule)
-                    if (cursor.isAfter(end.plusYears(5))) break
                 }
             }
         }
@@ -213,9 +229,8 @@ fun nextOccurrenceDate(date: LocalDate, repeatRule: EventRepeatRule): LocalDate 
 fun occurrenceStart(event: CalendarEvent, occurrenceDate: LocalDate): LocalDateTime = if (event.allDay) {
     occurrenceDate.atStartOfDay()
 } else {
-    val baseDuration = Duration.between(event.start, event.end)
-    val baseTime = event.start.toLocalTime()
-    occurrenceDate.atTime(baseTime).withSecond(event.start.second).withNano(event.start.nano)
+    // atTime(LocalTime) already carries hour/minute/second/nano from the original start time.
+    occurrenceDate.atTime(event.start.toLocalTime())
 }
 
 fun occurrenceEnd(event: CalendarEvent, occurrenceStart: LocalDateTime): LocalDateTime = if (event.allDay) {

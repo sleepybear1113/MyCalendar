@@ -43,16 +43,13 @@ data class EventEntity(
     val sourceType: String,
     val readOnly: Boolean,
     val systemEventId: Long?,
+    // 单个提前提醒分钟数：null = 不提醒，0 = 到点触发。（旧版的 event_reminders 多行表已合并至此列）
+    val reminderMinute: Int? = null,
+    val remindSystemCalendar: Boolean = true,
+    val remindInApp: Boolean = true,
+    val remindSystemClock: Boolean = false,
     val createdAtEpochMillis: Long,
     val updatedAtEpochMillis: Long,
-)
-
-@Entity(tableName = "event_reminders", indices = [Index("eventId")])
-data class EventReminderEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val eventId: Long,
-    val minutesBefore: Int,
-    val method: String = "notification",
 )
 
 @Entity(tableName = "event_excluded_dates", indices = [Index("eventId"), Index(value = ["eventId", "dateIso"], unique = true)])
@@ -96,7 +93,6 @@ data class WidgetConfigEntity(
 
 data class EventWithRelations(
     @Embedded val event: EventEntity,
-    @Relation(parentColumn = "id", entityColumn = "eventId") val reminders: List<EventReminderEntity>,
     @Relation(parentColumn = "id", entityColumn = "eventId") val excludedDates: List<EventExcludedDateEntity>,
 )
 
@@ -134,20 +130,11 @@ interface EventDao {
     @Query("UPDATE events SET readOnly = :readOnly WHERE sourceType = :sourceType")
     suspend fun setReadOnlyForSource(sourceType: String, readOnly: Boolean)
 
-    @Query("DELETE FROM event_reminders WHERE eventId = :eventId")
-    suspend fun deleteRemindersForEvent(eventId: Long)
-
     @Query("DELETE FROM event_excluded_dates WHERE eventId = :eventId")
     suspend fun deleteExcludedDatesForEvent(eventId: Long)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertReminders(items: List<EventReminderEntity>)
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExcludedDates(items: List<EventExcludedDateEntity>)
-
-    @Query("SELECT * FROM event_reminders WHERE eventId = :eventId ORDER BY minutesBefore ASC")
-    suspend fun getRemindersOnce(eventId: Long): List<EventReminderEntity>
 
     @Query("SELECT * FROM event_excluded_dates WHERE eventId = :eventId ORDER BY dateIso ASC")
     suspend fun getExcludedDatesOnce(eventId: Long): List<EventExcludedDateEntity>
@@ -155,7 +142,6 @@ interface EventDao {
     @Transaction
     suspend fun upsertFull(
         event: EventEntity,
-        reminders: List<EventReminderEntity>,
         excludedDates: List<EventExcludedDateEntity>,
     ): Long {
         val eventId = when {
@@ -166,9 +152,7 @@ interface EventDao {
                 event.id
             }
         }
-        deleteRemindersForEvent(eventId)
         deleteExcludedDatesForEvent(eventId)
-        if (reminders.isNotEmpty()) insertReminders(reminders.map { it.copy(eventId = eventId) })
         if (excludedDates.isNotEmpty()) insertExcludedDates(excludedDates.map { it.copy(eventId = eventId) })
         return eventId
     }
@@ -181,7 +165,6 @@ interface EventDao {
     ) {
         (getEventsOverlappingRange(EventSourceType.SYSTEM_IMPORTED.name, startIso, endIso) +
             getEventsOverlappingRange(EventSourceType.THIRD_PARTY_IMPORTED.name, startIso, endIso)).forEach { event ->
-            deleteRemindersForEvent(event.id)
             deleteExcludedDatesForEvent(event.id)
             deleteEventById(event.id)
         }
@@ -223,12 +206,11 @@ interface WidgetConfigDao {
 @Database(
     entities = [
         EventEntity::class,
-        EventReminderEntity::class,
         EventExcludedDateEntity::class,
         HolidayInfoEntity::class,
         WidgetConfigEntity::class,
     ],
-    version = 3,
+    version = 6,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -248,6 +230,84 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     override fun migrate(database: SupportSQLiteDatabase) {
         database.execSQL("ALTER TABLE holiday_info ADD COLUMN traditionalFestivalText TEXT")
         database.execSQL("ALTER TABLE holiday_info ADD COLUMN gregorianFestivalText TEXT")
+    }
+}
+
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        // Existing events keep their previous behavior: gated by the global notification /
+        // write-system-calendar switches, so BOTH preserves both channels.
+        database.execSQL("ALTER TABLE events ADD COLUMN reminderType TEXT NOT NULL DEFAULT 'BOTH'")
+    }
+}
+
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        // Replace the single reminderType column with three independent channel switches.
+        // A column set change requires recreating the table; old reminderType maps to the
+        // new booleans (SYSTEM/BOTH -> 系统级提醒, APP/BOTH -> APP提醒; 系统闹钟 defaults off).
+        database.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `events_new` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `title` TEXT NOT NULL,
+                `description` TEXT NOT NULL,
+                `location` TEXT,
+                `startIso` TEXT NOT NULL,
+                `endIso` TEXT NOT NULL,
+                `allDay` INTEGER NOT NULL,
+                `colorArgb` INTEGER NOT NULL,
+                `kind` TEXT NOT NULL,
+                `repeatRule` TEXT NOT NULL,
+                `sourceType` TEXT NOT NULL,
+                `readOnly` INTEGER NOT NULL,
+                `systemEventId` INTEGER,
+                `remindSystemCalendar` INTEGER NOT NULL,
+                `remindInApp` INTEGER NOT NULL,
+                `remindSystemClock` INTEGER NOT NULL,
+                `createdAtEpochMillis` INTEGER NOT NULL,
+                `updatedAtEpochMillis` INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        database.execSQL(
+            """
+            INSERT INTO `events_new` (
+                `id`, `title`, `description`, `location`, `startIso`, `endIso`, `allDay`, `colorArgb`,
+                `kind`, `repeatRule`, `sourceType`, `readOnly`, `systemEventId`,
+                `remindSystemCalendar`, `remindInApp`, `remindSystemClock`,
+                `createdAtEpochMillis`, `updatedAtEpochMillis`
+            )
+            SELECT
+                `id`, `title`, `description`, `location`, `startIso`, `endIso`, `allDay`, `colorArgb`,
+                `kind`, `repeatRule`, `sourceType`, `readOnly`, `systemEventId`,
+                CASE WHEN `reminderType` IN ('SYSTEM','BOTH') THEN 1 ELSE 0 END,
+                CASE WHEN `reminderType` IN ('APP','BOTH') THEN 1 ELSE 0 END,
+                0,
+                `createdAtEpochMillis`, `updatedAtEpochMillis`
+            FROM `events`
+            """.trimIndent()
+        )
+        database.execSQL("DROP TABLE `events`")
+        database.execSQL("ALTER TABLE `events_new` RENAME TO `events`")
+        database.execSQL("CREATE INDEX IF NOT EXISTS `index_events_startIso` ON `events` (`startIso`)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS `index_events_endIso` ON `events` (`endIso`)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS `index_events_sourceType` ON `events` (`sourceType`)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS `index_events_systemEventId` ON `events` (`systemEventId`)")
+    }
+}
+
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        // Collapse the multi-reminder child table into a single nullable column on events.
+        // Each event carried at most one reminder in practice; keep the smallest minutesBefore
+        // if several rows existed. NULL means "no reminder".
+        database.execSQL("ALTER TABLE events ADD COLUMN reminderMinute INTEGER")
+        database.execSQL(
+            "UPDATE events SET reminderMinute = (" +
+                "SELECT MIN(minutesBefore) FROM event_reminders WHERE event_reminders.eventId = events.id)"
+        )
+        database.execSQL("DROP TABLE event_reminders")
     }
 }
 

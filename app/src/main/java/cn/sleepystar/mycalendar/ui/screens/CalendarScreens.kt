@@ -4,6 +4,9 @@ import android.Manifest
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.os.Build
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -11,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
@@ -41,6 +45,7 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -109,7 +114,7 @@ import cn.sleepystar.mycalendar.ui.viewmodel.HomeViewModel
 import cn.sleepystar.mycalendar.ui.viewmodel.SettingsViewModel
 import cn.sleepystar.mycalendar.ui.viewmodel.simpleViewModelFactory
 import cn.sleepystar.mycalendar.util.buildMonthGrid
-import cn.sleepystar.mycalendar.util.defaultReminderMinutes
+import cn.sleepystar.mycalendar.util.defaultReminderMinute
 import cn.sleepystar.mycalendar.util.expandEventsForRange
 import cn.sleepystar.mycalendar.util.formatDateForUi
 import cn.sleepystar.mycalendar.util.formatDateTimeForUi
@@ -389,7 +394,8 @@ private fun SwipeNavigationContainer(
                                 animateFloat(
                                     from = dragOffsetPx,
                                     to = containerWidthPx.toFloat(),
-                                    durationMillis = 140,
+                                    durationMillis = 320,
+                                    easing = LinearOutSlowInEasing,
                                 ) { value -> dragOffsetPx = value }
                                 onSwipePrevious()
                                 dragOffsetPx = 0f
@@ -398,7 +404,8 @@ private fun SwipeNavigationContainer(
                                 animateFloat(
                                     from = dragOffsetPx,
                                     to = -containerWidthPx.toFloat(),
-                                    durationMillis = 140,
+                                    durationMillis = 320,
+                                    easing = LinearOutSlowInEasing,
                                 ) { value -> dragOffsetPx = value }
                                 onSwipeNext()
                                 dragOffsetPx = 0f
@@ -407,7 +414,7 @@ private fun SwipeNavigationContainer(
                                 animateFloat(
                                     from = dragOffsetPx,
                                     to = 0f,
-                                    durationMillis = 180,
+                                    durationMillis = 260,
                                 ) { value -> dragOffsetPx = value }
                             }
                         }
@@ -418,7 +425,7 @@ private fun SwipeNavigationContainer(
                 onDragCancel = {
                     totalDrag = 0f
                     scope.launch {
-                        animateFloat(from = dragOffsetPx, to = 0f, durationMillis = 180) { value -> dragOffsetPx = value }
+                        animateFloat(from = dragOffsetPx, to = 0f, durationMillis = 260) { value -> dragOffsetPx = value }
                     }
                 },
             )
@@ -455,12 +462,13 @@ private suspend fun animateFloat(
     from: Float,
     to: Float,
     durationMillis: Int,
+    easing: Easing = FastOutSlowInEasing,
     onFrame: (Float) -> Unit,
 ) {
     androidx.compose.animation.core.animate(
         initialValue = from,
         targetValue = to,
-        animationSpec = tween(durationMillis = durationMillis),
+        animationSpec = tween(durationMillis = durationMillis, easing = easing),
     ) { value, _ ->
         onFrame(value)
     }
@@ -521,7 +529,7 @@ private fun EventCard(instance: CalendarEventInstance, onClick: () -> Unit) {
             Text(text = if (instance.allDay) "全天事件" else "${instance.start.toLocalTime()} - ${instance.end.toLocalTime()}", style = MaterialTheme.typography.bodySmall)
             val summary = listOfNotNull(
                 instance.event.location?.takeIf { it.isNotBlank() },
-                instance.event.reminderMinutesBefore.firstOrNull()?.let { "提前 ${it} 分钟" },
+                instance.event.reminderMinute?.let { if (it == 0) "到点提醒" else "提前 $it 分钟" },
                 instance.event.repeatRule.takeIf { it != EventRepeatRule.NONE }?.toDisplayText(),
             )
             if (summary.isNotEmpty()) {
@@ -582,6 +590,11 @@ fun AgendaScreen(
                         SimpleDropdown(label = "来源", value = sourceFilter, options = listOf("ALL" to "全部", "LOCAL" to "本地", "SYSTEM" to "系统"), modifier = Modifier.weight(1f)) { sourceFilter = it }
                         SimpleDropdown(label = "类型", value = kindFilter, options = listOf("ALL" to "全部", "ALL_DAY" to "全天", "NORMAL" to "普通", "BIRTHDAY" to "生日", "ANNIVERSARY" to "纪念日", "HOLIDAY" to "节日"), modifier = Modifier.weight(1f)) { kindFilter = it }
                     }
+                    ColorPalettePicker(
+                        label = "颜色筛选",
+                        selectedColor = colorFilter.toColorIntOrNull() ?: 0,
+                        onSelected = { colorFilter = it.toHex() },
+                    )
                     OutlinedTextField(value = colorFilter, onValueChange = { colorFilter = it }, modifier = Modifier.fillMaxWidth(), label = { Text("颜色筛选（#AARRGGBB，留空表示全部）") })
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(text = "当前结果：${state.totalCount} 条", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
@@ -901,7 +914,12 @@ fun EventDetailScreen(
             SettingsCard(title = "时间与提醒") {
                 DetailRow("时间", if (current.allDay) "全天：${formatDateForUi(displayStart.toLocalDate())}" else "${formatDateTimeForUi(displayStart, false)} - ${formatDateTimeForUi(displayEnd, false)}")
                 DetailRow("时长", formatDurationForUi(displayStart, displayEnd, current.allDay))
-                DetailRow("提醒", if (current.reminderMinutesBefore.isEmpty()) "不提醒" else current.reminderMinutesBefore.joinToString { "提前 ${it} 分钟" })
+                DetailRow("提醒", reminderText(current.reminderMinute))
+                DetailRow("提醒方式", buildList {
+                    if (current.remindSystemCalendar) add("系统级提醒")
+                    if (current.remindInApp) add("APP提醒")
+                    if (current.remindSystemClock) add("系统闹钟")
+                }.takeIf { it.isNotEmpty() }?.joinToString("、") ?: "不提醒")
             }
             SettingsCard(title = "详细信息") {
                 DetailRow("标签", current.kind.toDisplayText())
@@ -1001,7 +1019,7 @@ fun EditEventScreen(
             sourceType = EventSourceType.LOCAL,
             readOnly = false,
             systemEventId = null,
-            reminderMinutesBefore = defaultReminderMinutes(EventKind.NORMAL),
+            reminderMinute = defaultReminderMinute(EventKind.NORMAL),
             excludedDates = emptySet(),
             createdAtEpochMillis = System.currentTimeMillis(),
             updatedAtEpochMillis = System.currentTimeMillis(),
@@ -1018,15 +1036,18 @@ fun EditEventScreen(
     var allDay by rememberSaveable(initialEvent?.id) { mutableStateOf(draft.allDay) }
     var kind by rememberSaveable(initialEvent?.id) { mutableStateOf(draft.kind) }
     var repeatRule by rememberSaveable(initialEvent?.id) { mutableStateOf(draft.repeatRule) }
-    var reminderMinutes by rememberSaveable(initialEvent?.id) { mutableStateOf(draft.reminderMinutesBefore.firstOrNull()?.toString().orEmpty()) }
+    var reminderMinutes by rememberSaveable(initialEvent?.id) { mutableStateOf(draft.reminderMinute?.toString().orEmpty()) }
+    var remindSystemCalendar by rememberSaveable(initialEvent?.id) { mutableStateOf(draft.remindSystemCalendar) }
+    var remindInApp by rememberSaveable(initialEvent?.id) { mutableStateOf(draft.remindInApp) }
+    var remindSystemClock by rememberSaveable(initialEvent?.id) { mutableStateOf(draft.remindSystemClock) }
     var colorText by rememberSaveable(initialEvent?.id) { mutableStateOf(draft.colorArgb.toHex()) }
     var warning by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var autoAdjustedAllDay by rememberSaveable(initialEvent?.id) { mutableStateOf(false) }
     var showDiscardSheet by remember { mutableStateOf(false) }
     val isReadOnly = initialEvent?.readOnly == true
-    val dirtySnapshot = remember(title, description, location, startDateText, startTimeText, endDateText, endTimeText, allDay, kind, repeatRule, reminderMinutes, colorText) {
-        listOf(title, description, location, startDateText, startTimeText, endDateText, endTimeText, allDay.toString(), kind.name, repeatRule.name, reminderMinutes, colorText).joinToString("|")
+    val dirtySnapshot = remember(title, description, location, startDateText, startTimeText, endDateText, endTimeText, allDay, kind, repeatRule, reminderMinutes, remindSystemCalendar, remindInApp, remindSystemClock, colorText) {
+        listOf(title, description, location, startDateText, startTimeText, endDateText, endTimeText, allDay.toString(), kind.name, repeatRule.name, reminderMinutes, remindSystemCalendar.toString(), remindInApp.toString(), remindSystemClock.toString(), colorText).joinToString("|")
     }
     val initialSnapshot = remember(initialEvent) {
         listOf(
@@ -1040,7 +1061,10 @@ fun EditEventScreen(
             draft.allDay.toString(),
             draft.kind.name,
             draft.repeatRule.name,
-            draft.reminderMinutesBefore.firstOrNull()?.toString().orEmpty(),
+            draft.reminderMinute?.toString().orEmpty(),
+            draft.remindSystemCalendar.toString(),
+            draft.remindInApp.toString(),
+            draft.remindSystemClock.toString(),
             draft.colorArgb.toHex(),
         ).joinToString("|")
     }
@@ -1067,52 +1091,58 @@ fun EditEventScreen(
         }
     }
 
+    // 顶栏与底部两个保存入口共用同一套校验/构建/保存逻辑，避免重复实现导致两处行为漂移。
+    val onSave: () -> Unit = {
+        scope.launch {
+            val parsedStart = parseDateTime(startDateText, startTimeText) ?: run {
+                error = "请输入合法的开始时间"
+                return@launch
+            }
+            val parsedEnd = parseDateTime(endDateText, endTimeText) ?: run {
+                error = "请输入合法的结束时间"
+                return@launch
+            }
+            if (title.isBlank()) {
+                error = "标题必填"
+                return@launch
+            }
+            if (!parsedEnd.isAfter(parsedStart)) {
+                error = "结束时间必须晚于开始时间"
+                return@launch
+            }
+            val reminder = reminderMinutes.toIntOrNull()?.takeIf { it >= 0 }
+            warning = reminder?.let { parsedStart.minusMinutes(it.toLong()) }
+                ?.let { if (it.isBefore(LocalDateTime.now())) "提醒时间已过，保存后不会触发本次提醒。" else null }
+            val effectiveAllDay = allDay && parsedStart.toLocalDate() == parsedEnd.toLocalDate()
+            val event = (initialEvent ?: draft).copy(
+                id = initialEvent?.id ?: 0,
+                title = title.trim(),
+                description = description.trim(),
+                location = location.trim().ifBlank { null },
+                start = parsedStart,
+                end = parsedEnd,
+                allDay = effectiveAllDay,
+                colorArgb = colorText.toColorIntOrNull() ?: draft.colorArgb,
+                kind = kind,
+                repeatRule = repeatRule,
+                sourceType = (initialEvent ?: draft).sourceType,
+                readOnly = false,
+                reminderMinute = reminder,
+                remindSystemCalendar = remindSystemCalendar,
+                remindInApp = remindInApp,
+                remindSystemClock = remindSystemClock,
+                updatedAtEpochMillis = System.currentTimeMillis(),
+            )
+            val id = app.calendarRepository.saveEvent(event)
+            onDone(id)
+        }
+    }
+
     Scaffold(topBar = {
         CenterAlignedTopAppBar(
             title = { Text(if (initialEvent == null) "新建事件" else "编辑事件") },
             navigationIcon = { TextButton(onClick = if (isDirty) ({ showDiscardSheet = true }) else onBack) { Text("返回") } },
-            actions = { if (!isReadOnly) TextButton(onClick = {
-                scope.launch {
-                    val parsedStart = parseDateTime(startDateText, startTimeText) ?: run {
-                        error = "请输入合法的开始时间"
-                        return@launch
-                    }
-                    val parsedEnd = parseDateTime(endDateText, endTimeText) ?: run {
-                        error = "请输入合法的结束时间"
-                        return@launch
-                    }
-                    if (title.isBlank()) {
-                        error = "标题必填"
-                        return@launch
-                    }
-                    if (!parsedEnd.isAfter(parsedStart)) {
-                        error = "结束时间必须晚于开始时间"
-                        return@launch
-                    }
-                    val reminder = reminderMinutes.toIntOrNull()?.takeIf { it >= 0 }
-                    val reminderWarning = reminder?.let { parsedStart.minusMinutes(it.toLong()) }?.let { if (it.isBefore(LocalDateTime.now())) "提醒时间已过，保存后不会触发本次提醒。" else null }
-                    warning = reminderWarning
-                    val effectiveAllDay = allDay && parsedStart.toLocalDate() == parsedEnd.toLocalDate()
-                    val event = (initialEvent ?: draft).copy(
-                        id = initialEvent?.id ?: 0,
-                        title = title.trim(),
-                        description = description.trim(),
-                        location = location.trim().ifBlank { null },
-                        start = parsedStart,
-                        end = parsedEnd,
-                        allDay = effectiveAllDay,
-                        colorArgb = colorText.toColorIntOrNull() ?: draft.colorArgb,
-                        kind = kind,
-                        repeatRule = repeatRule,
-                        sourceType = (initialEvent ?: draft).sourceType,
-                        readOnly = false,
-                        reminderMinutesBefore = reminder?.let { listOf(it) } ?: emptyList(),
-                        updatedAtEpochMillis = System.currentTimeMillis(),
-                    )
-                    val id = app.calendarRepository.saveEvent(event)
-                    onDone(id)
-                }
-            }) { Text("保存") } }
+            actions = { if (!isReadOnly) TextButton(onClick = onSave) { Text("保存") } }
         )
     }) { padding ->
         val contentModifier = Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)
@@ -1165,7 +1195,7 @@ fun EditEventScreen(
                                         allDay = suggestion.allDay && nextStart.toLocalDate() == nextEnd.toLocalDate()
                                         kind = suggestion.kind
                                         repeatRule = suggestion.repeatRule
-                                        reminderMinutes = suggestion.reminderMinutesBefore.firstOrNull()?.toString().orEmpty()
+                                        reminderMinutes = suggestion.reminderMinute?.toString().orEmpty()
                                         colorText = suggestion.colorArgb.toHex()
                                     },
                                     modifier = Modifier.fillMaxWidth(),
@@ -1191,51 +1221,40 @@ fun EditEventScreen(
                 ToggleRow(label = "全天事件", checked = allDay) { allDay = it }
                 SimpleDropdown(label = "类型", value = kind.name, options = listOf("NORMAL" to "普通", "BIRTHDAY" to "生日", "ANNIVERSARY" to "纪念日", "HOLIDAY" to "节日"), onSelected = { kind = EventKind.valueOf(it) })
                 SimpleDropdown(label = "重复", value = repeatRule.name, options = listOf("NONE" to "不重复", "DAILY" to "每天", "WEEKLY" to "每周", "MONTHLY" to "每月", "YEARLY" to "每年"), onSelected = { repeatRule = EventRepeatRule.valueOf(it) })
-                OutlinedTextField(value = reminderMinutes, onValueChange = { reminderMinutes = it }, modifier = Modifier.fillMaxWidth(), label = { Text("提醒分钟数（例如 15，留空表示不提醒）") })
-                OutlinedTextField(value = colorText, onValueChange = { colorText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("颜色 ARGB Hex") })
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(text = "提醒", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ReminderChip(label = "无", value = "", current = reminderMinutes) { reminderMinutes = it }
+                        listOf(0, 5, 10, 15, 30, 60).forEach { minutes ->
+                            ReminderChip(
+                                label = if (minutes == 0) "0（到点）" else "$minutes 分",
+                                value = minutes.toString(),
+                                current = reminderMinutes,
+                            ) { reminderMinutes = it }
+                        }
+                    }
+                    OutlinedTextField(value = reminderMinutes, onValueChange = { reminderMinutes = it }, modifier = Modifier.fillMaxWidth(), label = { Text("提醒分钟数（留空=不提醒，0=到点提醒）") })
+                }
+                ToggleRow(label = "系统级提醒", checked = remindSystemCalendar) { remindSystemCalendar = it }
+                ToggleRow(label = "APP提醒", checked = remindInApp) { remindInApp = it }
+                ToggleRow(label = "系统闹钟", checked = remindSystemClock) { remindSystemClock = it }
+                Text(
+                    text = "系统闹钟：仅在提醒时间落在未来 24 小时内时写入系统时钟，且创建后无法随日程修改自动取消。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                ColorPalettePicker(
+                    label = "事件颜色",
+                    selectedColor = colorText.toColorIntOrNull() ?: draft.colorArgb,
+                    onSelected = { colorText = it.toHex() },
+                )
+                HexColorField(label = "事件颜色", value = colorText, onChanged = { colorText = it })
                 OutlinedTextField(value = location, onValueChange = { location = it }, modifier = Modifier.fillMaxWidth(), label = { Text("地点") })
                 OutlinedTextField(value = description, onValueChange = { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("备注") }, minLines = 3)
-                Button(onClick = {
-                    scope.launch {
-                        val parsedStart = parseDateTime(startDateText, startTimeText) ?: run {
-                            error = "请输入合法的开始时间"
-                            return@launch
-                        }
-                        val parsedEnd = parseDateTime(endDateText, endTimeText) ?: run {
-                            error = "请输入合法的结束时间"
-                            return@launch
-                        }
-                        if (title.isBlank()) {
-                            error = "标题必填"
-                            return@launch
-                        }
-                        if (!parsedEnd.isAfter(parsedStart)) {
-                            error = "结束时间必须晚于开始时间"
-                            return@launch
-                        }
-                        val reminder = reminderMinutes.toIntOrNull()?.takeIf { it >= 0 }
-                        warning = reminder?.let { parsedStart.minusMinutes(it.toLong()) }?.let { if (it.isBefore(LocalDateTime.now())) "提醒时间已过，保存后不会触发本次提醒。" else null }
-                        val effectiveAllDay = allDay && parsedStart.toLocalDate() == parsedEnd.toLocalDate()
-                        val event = (initialEvent ?: draft).copy(
-                            id = initialEvent?.id ?: 0,
-                            title = title.trim(),
-                            description = description.trim(),
-                            location = location.trim().ifBlank { null },
-                            start = parsedStart,
-                            end = parsedEnd,
-                            allDay = effectiveAllDay,
-                            colorArgb = colorText.toColorIntOrNull() ?: draft.colorArgb,
-                            kind = kind,
-                            repeatRule = repeatRule,
-                            sourceType = (initialEvent ?: draft).sourceType,
-                            readOnly = false,
-                            reminderMinutesBefore = reminder?.let { listOf(it) } ?: emptyList(),
-                            updatedAtEpochMillis = System.currentTimeMillis(),
-                        )
-                        val id = app.calendarRepository.saveEvent(event)
-                        onDone(id)
-                    }
-                }, modifier = Modifier.fillMaxWidth(), enabled = !isReadOnly) { Text("保存") }
+                Button(onClick = onSave, modifier = Modifier.fillMaxWidth(), enabled = !isReadOnly) { Text("保存") }
             }
         }
     }
@@ -1446,6 +1465,23 @@ private fun ToggleRow(label: String, checked: Boolean, onCheckedChange: (Boolean
         Text(label, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
+}
+
+// 提醒快捷选项：value 为空串代表「无」（不提醒），其余为分钟数字串；与可输入文本框共用 reminderMinutes 状态。
+@Composable
+private fun ReminderChip(label: String, value: String, current: String, onSelect: (String) -> Unit) {
+    FilterChip(
+        selected = current.trim() == value,
+        onClick = { onSelect(value) },
+        label = { Text(label) },
+    )
+}
+
+// 详情页提醒文案：null = 不提醒，0 = 到点提醒，N = 提前 N 分钟。
+private fun reminderText(minute: Int?): String = when {
+    minute == null -> "不提醒"
+    minute == 0 -> "到点提醒"
+    else -> "提前 $minute 分钟"
 }
 
 @Composable

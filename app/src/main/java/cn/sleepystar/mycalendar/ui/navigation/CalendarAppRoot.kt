@@ -149,7 +149,9 @@ fun CalendarAppRoot(
                     eventId = eventId,
                     selectedDate = selectedDate,
                     onBack = { navController.popBackStack() },
-                    onDone = { navController.navigate("home") { popUpTo("home") { inclusive = false } } },
+                    // 保存后直接返回进入编辑页前的原页面，避免新建 home 实例导致返回栈重复、
+                    // 数据不同步与滚动位置丢失；原页面 ViewModel 会通过响应式 eventsFlow 自动刷新列表。
+                    onDone = { navController.popBackStack() },
                 )
             }
             composable(
