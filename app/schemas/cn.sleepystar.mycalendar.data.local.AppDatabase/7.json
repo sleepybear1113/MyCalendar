@@ -1,0 +1,544 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 7,
+    "identityHash": "82f1c409b2c5b64f7250bb109458dfa7",
+    "entities": [
+      {
+        "tableName": "events",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `description` TEXT NOT NULL, `location` TEXT, `startIso` TEXT NOT NULL, `endIso` TEXT NOT NULL, `allDay` INTEGER NOT NULL, `colorArgb` INTEGER NOT NULL, `kind` TEXT NOT NULL, `repeatRule` TEXT NOT NULL, `sourceType` TEXT NOT NULL, `readOnly` INTEGER NOT NULL, `systemEventId` INTEGER, `reminderMinute` INTEGER, `remindSystemCalendar` INTEGER NOT NULL, `remindInApp` INTEGER NOT NULL, `remindSystemClock` INTEGER NOT NULL, `createdAtEpochMillis` INTEGER NOT NULL, `updatedAtEpochMillis` INTEGER NOT NULL, `repeatDay` INTEGER, `repeatUntilIso` TEXT, `allDayReminderTime` TEXT NOT NULL, `parentEventId` INTEGER, `originalOccurrenceDateIso` TEXT, `systemCalendarId` INTEGER, `systemRRule` TEXT, `systemRDate` TEXT, `systemOriginalStartIso` TEXT, `syncState` TEXT NOT NULL, `syncError` TEXT, `syncThroughDateIso` TEXT)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "description",
+            "columnName": "description",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "location",
+            "columnName": "location",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "startIso",
+            "columnName": "startIso",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endIso",
+            "columnName": "endIso",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "allDay",
+            "columnName": "allDay",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "colorArgb",
+            "columnName": "colorArgb",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "repeatRule",
+            "columnName": "repeatRule",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceType",
+            "columnName": "sourceType",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "readOnly",
+            "columnName": "readOnly",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "systemEventId",
+            "columnName": "systemEventId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "reminderMinute",
+            "columnName": "reminderMinute",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "remindSystemCalendar",
+            "columnName": "remindSystemCalendar",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "remindInApp",
+            "columnName": "remindInApp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "remindSystemClock",
+            "columnName": "remindSystemClock",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtEpochMillis",
+            "columnName": "createdAtEpochMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtEpochMillis",
+            "columnName": "updatedAtEpochMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "repeatDay",
+            "columnName": "repeatDay",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "repeatUntilIso",
+            "columnName": "repeatUntilIso",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "allDayReminderTime",
+            "columnName": "allDayReminderTime",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "parentEventId",
+            "columnName": "parentEventId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "originalOccurrenceDateIso",
+            "columnName": "originalOccurrenceDateIso",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "systemCalendarId",
+            "columnName": "systemCalendarId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "systemRRule",
+            "columnName": "systemRRule",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "systemRDate",
+            "columnName": "systemRDate",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "systemOriginalStartIso",
+            "columnName": "systemOriginalStartIso",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "syncState",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syncError",
+            "columnName": "syncError",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "syncThroughDateIso",
+            "columnName": "syncThroughDateIso",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_events_startIso",
+            "unique": false,
+            "columnNames": [
+              "startIso"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_events_startIso` ON `${TABLE_NAME}` (`startIso`)"
+          },
+          {
+            "name": "index_events_endIso",
+            "unique": false,
+            "columnNames": [
+              "endIso"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_events_endIso` ON `${TABLE_NAME}` (`endIso`)"
+          },
+          {
+            "name": "index_events_sourceType",
+            "unique": false,
+            "columnNames": [
+              "sourceType"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_events_sourceType` ON `${TABLE_NAME}` (`sourceType`)"
+          },
+          {
+            "name": "index_events_systemEventId",
+            "unique": false,
+            "columnNames": [
+              "systemEventId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_events_systemEventId` ON `${TABLE_NAME}` (`systemEventId`)"
+          }
+        ]
+      },
+      {
+        "tableName": "event_excluded_dates",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `eventId` INTEGER NOT NULL, `dateIso` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "eventId",
+            "columnName": "eventId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dateIso",
+            "columnName": "dateIso",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_event_excluded_dates_eventId",
+            "unique": false,
+            "columnNames": [
+              "eventId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_event_excluded_dates_eventId` ON `${TABLE_NAME}` (`eventId`)"
+          },
+          {
+            "name": "index_event_excluded_dates_eventId_dateIso",
+            "unique": true,
+            "columnNames": [
+              "eventId",
+              "dateIso"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_event_excluded_dates_eventId_dateIso` ON `${TABLE_NAME}` (`eventId`, `dateIso`)"
+          }
+        ]
+      },
+      {
+        "tableName": "holiday_info",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`dateIso` TEXT NOT NULL, `lunarText` TEXT NOT NULL, `festivalText` TEXT, `traditionalFestivalText` TEXT, `gregorianFestivalText` TEXT, `solarTermText` TEXT, `holidayType` TEXT NOT NULL, `holidayLabel` TEXT, `holidayName` TEXT, `workdayOverride` INTEGER NOT NULL, `source` TEXT NOT NULL, PRIMARY KEY(`dateIso`))",
+        "fields": [
+          {
+            "fieldPath": "dateIso",
+            "columnName": "dateIso",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lunarText",
+            "columnName": "lunarText",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "festivalText",
+            "columnName": "festivalText",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "traditionalFestivalText",
+            "columnName": "traditionalFestivalText",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "gregorianFestivalText",
+            "columnName": "gregorianFestivalText",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "solarTermText",
+            "columnName": "solarTermText",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "holidayType",
+            "columnName": "holidayType",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "holidayLabel",
+            "columnName": "holidayLabel",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "holidayName",
+            "columnName": "holidayName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "workdayOverride",
+            "columnName": "workdayOverride",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "dateIso"
+          ]
+        }
+      },
+      {
+        "tableName": "widget_configs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`widgetId` INTEGER NOT NULL, `viewMode` TEXT NOT NULL, `sizePreset` TEXT NOT NULL, `transparency` INTEGER NOT NULL, `showLunar` INTEGER NOT NULL, `showHoliday` INTEGER NOT NULL, `showWeekNumber` INTEGER NOT NULL, `clickBehavior` TEXT NOT NULL, `targetDateIso` TEXT, `accentColorArgb` INTEGER NOT NULL, `fontScale` REAL NOT NULL, `dateFontScale` REAL NOT NULL, `updatedAtEpochMillis` INTEGER NOT NULL, `displayedMonthIso` TEXT, PRIMARY KEY(`widgetId`))",
+        "fields": [
+          {
+            "fieldPath": "widgetId",
+            "columnName": "widgetId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "viewMode",
+            "columnName": "viewMode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sizePreset",
+            "columnName": "sizePreset",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "transparency",
+            "columnName": "transparency",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "showLunar",
+            "columnName": "showLunar",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "showHoliday",
+            "columnName": "showHoliday",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "showWeekNumber",
+            "columnName": "showWeekNumber",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "clickBehavior",
+            "columnName": "clickBehavior",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetDateIso",
+            "columnName": "targetDateIso",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "accentColorArgb",
+            "columnName": "accentColorArgb",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fontScale",
+            "columnName": "fontScale",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dateFontScale",
+            "columnName": "dateFontScale",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtEpochMillis",
+            "columnName": "updatedAtEpochMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "displayedMonthIso",
+            "columnName": "displayedMonthIso",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "widgetId"
+          ]
+        }
+      },
+      {
+        "tableName": "holiday_sources",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`url` TEXT NOT NULL, `name` TEXT NOT NULL, `importedAt` INTEGER NOT NULL, `dayCount` INTEGER NOT NULL, `firstDate` TEXT NOT NULL, `lastDate` TEXT NOT NULL, PRIMARY KEY(`url`))",
+        "fields": [
+          {
+            "fieldPath": "url",
+            "columnName": "url",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "importedAt",
+            "columnName": "importedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dayCount",
+            "columnName": "dayCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "firstDate",
+            "columnName": "firstDate",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastDate",
+            "columnName": "lastDate",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "url"
+          ]
+        }
+      },
+      {
+        "tableName": "holiday_overrides",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sourceUrl` TEXT NOT NULL, `dateIso` TEXT NOT NULL, `name` TEXT NOT NULL, `isOffDay` INTEGER NOT NULL, `importedAt` INTEGER NOT NULL, PRIMARY KEY(`sourceUrl`, `dateIso`))",
+        "fields": [
+          {
+            "fieldPath": "sourceUrl",
+            "columnName": "sourceUrl",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dateIso",
+            "columnName": "dateIso",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isOffDay",
+            "columnName": "isOffDay",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "importedAt",
+            "columnName": "importedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "sourceUrl",
+            "dateIso"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '82f1c409b2c5b64f7250bb109458dfa7')"
+    ]
+  }
+}

@@ -8,6 +8,7 @@ import cn.sleepystar.mycalendar.data.local.MIGRATION_2_3
 import cn.sleepystar.mycalendar.data.local.MIGRATION_3_4
 import cn.sleepystar.mycalendar.data.local.MIGRATION_4_5
 import cn.sleepystar.mycalendar.data.local.MIGRATION_5_6
+import cn.sleepystar.mycalendar.data.local.MIGRATION_6_7
 import cn.sleepystar.mycalendar.data.provider.CalendarDataAssetProvider
 import cn.sleepystar.mycalendar.data.repository.AppSettingsRepository
 import cn.sleepystar.mycalendar.data.repository.CalendarRepository
@@ -36,7 +37,7 @@ class CalendarAppContainer(context: Context) {
         context,
         AppDatabase::class.java,
         "calendar_app.db",
-    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).fallbackToDestructiveMigration(dropAllTables = true).build()
+    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build()
     val systemCalendarDataSource = SystemCalendarDataSource(context)
     val calendarDataAssetProvider = CalendarDataAssetProvider(context)
     val reminderScheduler = ReminderScheduler(context)
@@ -48,9 +49,9 @@ class CalendarAppContainer(context: Context) {
         calendarDataAssetProvider = calendarDataAssetProvider,
         reminderScheduler = reminderScheduler,
     )
+    val holidayRepository get() = (calendarRepository as DefaultCalendarRepository).holidays
 
     init {
         NotificationHelper.ensureChannel(context)
     }
 }
-

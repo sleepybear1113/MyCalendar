@@ -8,9 +8,9 @@ class CalendarApp : Application() {
         super.onCreate()
         AppContainer.init(this)
         val app = AppContainer.instance ?: return
+        app.reminderScheduler.scheduleResync()
         app.applicationScope.launch {
             app.calendarRepository.seedIfEmpty()
         }
     }
 }
-

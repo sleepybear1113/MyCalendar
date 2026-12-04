@@ -1,14 +1,19 @@
 package cn.sleepystar.mycalendar.data.model
 
+import cn.sleepystar.mycalendar.util.monthLabel
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 
 enum class ThemeMode { LIGHT, DARK, SYSTEM }
 enum class AppFontStyle { SYSTEM, SANS_SERIF, SERIF, MONOSPACE }
 enum class HomeViewMode { MONTH, WEEK, DAY }
 enum class WeekStartDay { MONDAY, SUNDAY }
-enum class EventRepeatRule { NONE, DAILY, WEEKLY, MONTHLY, YEARLY }
+enum class EventRepeatRule { NONE, DAILY, WEEKLY, MONTHLY, MONTHLY_FROM_END, YEARLY, LUNAR_MONTHLY, LUNAR_MONTHLY_DAY, LUNAR_MONTHLY_FROM_END }
+enum class EventChangeScope { THIS_OCCURRENCE, ALL, THIS_AND_FOLLOWING }
+enum class EventSyncState { LOCAL_ONLY, PENDING, SYNCED, FAILED }
 enum class EventSourceType { LOCAL, SYSTEM_IMPORTED, THIRD_PARTY_IMPORTED }
 enum class EventKind { NORMAL, BIRTHDAY, ANNIVERSARY, HOLIDAY }
 
@@ -35,13 +40,26 @@ data class CalendarEvent(
     // 单个提前提醒分钟数：null = 不提醒，0 = 到点触发，N = 提前 N 分钟。
     val reminderMinute: Int?,
     // Three independent reminder channels: 系统级提醒(写系统日历提醒) / APP提醒(应用内通知栏) / 系统闹钟(写系统时钟一次性闹钟)。
-    val remindSystemCalendar: Boolean = true,
+    val remindSystemCalendar: Boolean = false,
     val remindInApp: Boolean = true,
     val remindSystemClock: Boolean = false,
     val excludedDates: Set<LocalDate>,
     val createdAtEpochMillis: Long,
     val updatedAtEpochMillis: Long,
+    val repeatDay: Int? = null,
+    val repeatUntil: LocalDate? = null,
+    val allDayReminderTime: LocalTime = LocalTime.of(9, 0),
+    val parentEventId: Long? = null,
+    val originalOccurrenceDate: LocalDate? = null,
+    val systemCalendarId: Long? = null,
+    val systemRRule: String? = null,
+    val systemRDate: String? = null,
+    val systemOriginalStart: LocalDateTime? = null,
+    val syncState: EventSyncState = EventSyncState.LOCAL_ONLY,
+    val syncError: String? = null,
+    val syncThroughDate: LocalDate? = null,
 ) {
+    val isRepeating: Boolean get() = repeatRule != EventRepeatRule.NONE || !systemRRule.isNullOrBlank() || !systemRDate.isNullOrBlank() || (sourceType != EventSourceType.LOCAL && parentEventId != null)
     val durationMinutes: Long get() = java.time.Duration.between(start, end).toMinutes().coerceAtLeast(0)
     val sourceLabel: String get() = when (sourceType) {
         EventSourceType.LOCAL -> "本地事件"
@@ -157,6 +175,7 @@ data class WidgetInstanceConfig(
     val fontScale: Float = 1f,
     val dateFontScale: Float = 1f,
     val updatedAtEpochMillis: Long,
+    val displayedMonth: LocalDate? = null,
 )
 
 data class AppSettings(
@@ -182,10 +201,9 @@ data class AppSettings(
     val writeSystemCalendarEnabled: Boolean = false,
     val systemCalendarPermission: PermissionState = PermissionState.UNKNOWN,
     val notificationPermission: PermissionState = PermissionState.UNKNOWN,
+    val selectedSystemCalendarId: Long? = null,
 )
 
 fun Int.toArgbHex(): String = String.format("#%08X", this)
 
 fun LocalDateTime.toEpochMillis(zoneId: ZoneId = ZoneId.systemDefault()): Long = atZone(zoneId).toInstant().toEpochMilli()
-
-

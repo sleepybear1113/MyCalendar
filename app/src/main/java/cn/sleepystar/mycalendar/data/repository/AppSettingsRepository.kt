@@ -5,16 +5,18 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import cn.sleepystar.mycalendar.data.model.AppSettings
 import cn.sleepystar.mycalendar.data.model.AppFontStyle
+import cn.sleepystar.mycalendar.data.model.AppSettings
 import cn.sleepystar.mycalendar.data.model.HomeViewMode
 import cn.sleepystar.mycalendar.data.model.PermissionState
 import cn.sleepystar.mycalendar.data.model.ThemeMode
 import cn.sleepystar.mycalendar.data.model.WeekStartDay
-import kotlinx.coroutines.flow.Flow
+import cn.sleepystar.mycalendar.ui.screens.toHundredthScale
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 private val Context.appSettingsDataStore by preferencesDataStore(name = "app_settings")
@@ -48,10 +50,14 @@ class AppSettingsRepository(private val context: Context) {
             writeSystemCalendarEnabled = preferences[Keys.WRITE_SYSTEM_CALENDAR_ENABLED] ?: false,
             systemCalendarPermission = parsePermissionState(preferences[Keys.SYSTEM_CALENDAR_PERMISSION]),
             notificationPermission = parsePermissionState(preferences[Keys.NOTIFICATION_PERMISSION]),
+            selectedSystemCalendarId = preferences[Keys.SELECTED_CALENDAR_ID],
         )
     }
 
     suspend fun getCurrent(): AppSettings = settingsFlow.first()
+    suspend fun updateSelectedSystemCalendar(value: Long?) = dataStore.edit {
+        if (value == null) it.remove(Keys.SELECTED_CALENDAR_ID) else it[Keys.SELECTED_CALENDAR_ID] = value
+    }
 
     suspend fun updateThemeMode(value: ThemeMode) = dataStore.edit { it[Keys.THEME_MODE] = value.name }
     suspend fun updateDefaultHomeViewMode(value: HomeViewMode) = dataStore.edit { it[Keys.DEFAULT_HOME_VIEW_MODE] = value.name }
@@ -84,6 +90,7 @@ class AppSettingsRepository(private val context: Context) {
     private fun Float.toHundredthScale(): Float = (kotlin.math.round(this * 100f) / 100f).coerceIn(0.8f, 1.4f)
 
     private object Keys {
+        val SELECTED_CALENDAR_ID = longPreferencesKey("selected_calendar_id")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DEFAULT_HOME_VIEW_MODE = stringPreferencesKey("default_home_view_mode")
         val WEEK_START_DAY = stringPreferencesKey("week_start_day")
@@ -108,7 +115,3 @@ class AppSettingsRepository(private val context: Context) {
         val NOTIFICATION_PERMISSION = stringPreferencesKey("notification_permission")
     }
 }
-
-
-
-

@@ -2,26 +2,25 @@ package cn.sleepystar.mycalendar.ui.navigation
 
 import android.content.Intent
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavType
-import androidx.navigation.compose.NavHost
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.datastore.preferences.core.edit
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import cn.sleepystar.mycalendar.AppContainer
+import androidx.navigation.NavType
 import cn.sleepystar.mycalendar.CalendarAppContainer
 import cn.sleepystar.mycalendar.MainActivity
 import cn.sleepystar.mycalendar.ui.screens.AgendaScreen
@@ -44,7 +43,7 @@ fun CalendarAppRoot(
     val tabs = remember { listOf(BottomTab("home", "日历"), BottomTab("agenda", "日程"), BottomTab("settings", "设置")) }
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStackEntry?.destination?.route
-    val showBottomBar = currentRoute in setOf("home", "agenda", "settings")
+    val showBottomBar = currentRoute?.substringBefore('?') in setOf("home", "agenda", "settings")
     val goBackOrHome = {
         if (!navController.popBackStack()) {
             navController.navigate("home") { launchSingleTop = true }
@@ -69,6 +68,11 @@ fun CalendarAppRoot(
                     tabs.forEach { tab ->
                         val selected = currentRoute?.startsWith(tab.route) == true
                         NavigationBarItem(
+                            colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                                selectedTextColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                                selectedIconColor = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                                indicatorColor = androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer,
+                            ),
                             selected = selected,
                             onClick = {
                                 navController.navigate(tab.route) {
@@ -92,7 +96,7 @@ fun CalendarAppRoot(
                     navArgument("date") { type = NavType.StringType; nullable = true; defaultValue = null },
                 ),
             ) { entry ->
-                val initialDate = entry.arguments?.getString("date")?.let(LocalDate::parse)
+                val initialDate = entry.arguments?.getString("date")?.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                 HomeScreen(
                     app = app,
                     initialSelectedDate = initialDate,
@@ -126,7 +130,7 @@ fun CalendarAppRoot(
                 ),
             ) { entry ->
                 val eventId = entry.arguments?.getLong("eventId") ?: 0L
-                val occurrenceDate = entry.arguments?.getString("occurrenceDate")?.let(LocalDate::parse)
+                val occurrenceDate = entry.arguments?.getString("occurrenceDate")?.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                 EventDetailScreen(
                     app = app,
                     eventId = eventId,
@@ -138,20 +142,24 @@ fun CalendarAppRoot(
             composable(
                 route = "event/edit?eventId={eventId}&selectedDate={selectedDate}",
                 arguments = listOf(
-                    navArgument("eventId") { type = NavType.LongType; defaultValue = -1L },
+                    navArgument("eventId") { type = NavType.LongType; defaultValue = 0L },
                     navArgument("selectedDate") { type = NavType.StringType; nullable = true; defaultValue = null },
                 ),
             ) { entry ->
-                val eventId = entry.arguments?.getLong("eventId")?.takeIf { it > 0 }
-                val selectedDate = entry.arguments?.getString("selectedDate")?.let(LocalDate::parse)
+                val eventId = entry.arguments?.getLong("eventId")?.takeIf { it != 0L }
+                val selectedDate = entry.arguments?.getString("selectedDate")?.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                 EditEventScreen(
                     app = app,
                     eventId = eventId,
                     selectedDate = selectedDate,
                     onBack = { navController.popBackStack() },
-                    // 保存后直接返回进入编辑页前的原页面，避免新建 home 实例导致返回栈重复、
-                    // 数据不同步与滚动位置丢失；原页面 ViewModel 会通过响应式 eventsFlow 自动刷新列表。
-                    onDone = { navController.popBackStack() },
+                    onDone = { savedId ->
+                        navController.popBackStack()
+                        if (navController.currentDestination?.route?.startsWith("event/detail/") == true) {
+                            navController.popBackStack()
+                            navController.navigate(detailRoute(savedId, null))
+                        }
+                    },
                 )
             }
             composable(
@@ -174,7 +182,4 @@ private fun detailRoute(eventId: Long, occurrenceDate: LocalDate?): String =
     "event/detail/$eventId?occurrenceDate=${occurrenceDate?.toString().orEmpty()}"
 
 private fun editRoute(eventId: Long?, selectedDate: LocalDate?): String =
-    "event/edit?eventId=${eventId ?: -1L}&selectedDate=${selectedDate?.toString().orEmpty()}"
-
-
-
+    "event/edit?eventId=${eventId ?: 0L}&selectedDate=${selectedDate?.toString().orEmpty()}"

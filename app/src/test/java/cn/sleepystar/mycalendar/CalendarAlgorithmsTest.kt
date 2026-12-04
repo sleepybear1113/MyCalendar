@@ -188,6 +188,15 @@ class CalendarAlgorithmsTest {
         assertEquals(0, layout.visibleSegments.first().startIndex)
         assertEquals(2, layout.visibleSegments.first().endIndex)
         assertEquals(2, layout.overflowCountByDate[LocalDate.of(2026, 5, 5)])
+
+        // Dense calendars still retain every covered date when the widget has no room for bars.
+        val dense = expandEventsForRange(List(1000) { longEvent.copy(id = it.toLong()) }, week.first(), week.last())
+        val compact = buildWeekBandLayout(week, dense, maxVisibleLanes = 0)
+        assertTrue(compact.visibleSegments.isEmpty())
+        assertEquals((0..2).associate { week[it] to 1000 }, compact.overflowCountByDate)
+        val expanded = buildWeekBandLayout(week, dense, maxVisibleLanes = 3)
+        assertEquals(3, expanded.visibleSegments.size)
+        assertEquals((0..2).associate { week[it] to 997 }, expanded.overflowCountByDate)
     }
 }
 
